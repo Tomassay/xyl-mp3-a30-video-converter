@@ -1,5 +1,8 @@
 # XYL-MP3-A30 Video Converter
 
+<img src="assets/xyl-mp3-a30.jpg" alt="XYL-MP3-A30 MP3/MP4 Player" width="320">
+
+
 A cross-platform (**macOS** & **Windows**) GUI video converter built specifically for **XYL-MP3-A30** (and compatible `P20` / Bluetooth 5.4 mini MP3/MP4 players).
 
 ## Why this tool exists
