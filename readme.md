@@ -11,3 +11,16 @@ Compact MP3/MP4 players like the **XYL-MP3-A30** fail to play standard `.mp4`, `
 
 This tool automates the conversion with a real-time progress bar, custom save location/filename dialog, and supports **English** (default) and **Hungarian** UI languages.
 
+
+## Installation
+
+### Windows
+1. Download the repository ZIP and extract it.
+2. Double-click **`installer.bat`** to install Python, FFmpeg, and create the Desktop shortcut.
+
+### macOS
+1. Open Terminal in the extracted folder and run:
+   ```bash
+   chmod +x installer_mac.bash && ./installer_mac.bash
+   ```
+2. Launch the app from your Desktop.
