@@ -226,9 +226,23 @@ class A30ConverterApp:
         self.percent_label.config(text="0%")
         threading.Thread(target=self.convert_worker, args=(tasks, do_split, do_rotate), daemon=True).start()
 
-    def build_command(self, ffmpeg_bin, filepath, out_path, do_split, do_rotate):
+    def get_duration(self, ffmpeg_bin, filepath, startupinfo):
+        ffprobe_bin = ffmpeg_bin.replace("ffmpeg", "ffprobe")
+        if not os.path.exists(ffprobe_bin):
+            ffprobe_bin = shutil.which("ffprobe") or "ffprobe"
+        try:
+            res = subprocess.run(
+                [ffprobe_bin, "-v", "error", "-show_entries", "format=duration",
+                 "-of", "default=noprint_wrappers=1:nokey=1", filepath],
+                capture_output=True, text=True, startupinfo=startupinfo
+            )
+            return float(res.stdout.strip())
+        except Exception:
+            return 0.0
+
+    def build_command(self, ffmpeg_bin, filepath, out_path, do_rotate, start_sec=None, dur_sec=None):
         if do_rotate:
-            vf = "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,transpose=1"
+            vf = "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,transpose=1,scale=1280:720"
         else:
             vf = "scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2"
 
@@ -244,55 +258,55 @@ class A30ConverterApp:
                 "-preset", "veryfast", "-b:v", "3500k"
             ]
 
-        cmd = [
-            ffmpeg_bin, "-y", "-i", filepath,
+        cmd = [ffmpeg_bin, "-y"]
+        if start_sec is not None:
+            cmd.extend(["-ss", str(start_sec)])
+        cmd.extend(["-i", filepath])
+        if dur_sec is not None:
+            cmd.extend(["-t", str(dur_sec)])
+
+        cmd.extend([
             *video_args,
             "-vf", vf, "-r", "30",
-            "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1"
-        ]
-
-        if do_split:
-            out_dir = os.path.dirname(out_path)
-            out_base = os.path.splitext(os.path.basename(out_path))[0]
-            pattern = os.path.join(out_dir, f"{out_base}_part%d.avi")
-            cmd.extend([
-                "-f", "segment",
-                "-segment_time", str(SPLIT_SECONDS),
-                "-segment_start_number", "1",
-                "-reset_timestamps", "1",
-            ])
-            cmd.append(pattern)
-            return cmd, out_dir, out_base, out_path
-
-        cmd.append(out_path)
-        return cmd, None, None, out_path
+            "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1",
+            out_path
+        ])
+        return cmd
 
     def convert_worker(self, tasks, do_split, do_rotate):
         ffmpeg_bin = find_ffmpeg()
-        total = len(tasks)
         startupinfo = None
-
         if not IS_MAC:
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 
-        duration_re = re.compile(r"Duration:\s*(\d+:\d+:\d+.\d+)")
-        time_re = re.compile(r"time=(\d+:\d+:\d+.\d+)")
+        jobs = []
+        for filepath, out_path in tasks:
+            dur = self.get_duration(ffmpeg_bin, filepath, startupinfo)
+            if do_split and dur > SPLIT_SECONDS:
+                out_dir = os.path.dirname(out_path)
+                out_base = os.path.splitext(os.path.basename(out_path))[0]
+                part_idx = 1
+                curr_start = 0.0
+                while curr_start < dur:
+                    part_out = os.path.join(out_dir, f"{out_base}_part{part_idx}.avi")
+                    seg_dur = min(SPLIT_SECONDS, dur - curr_start)
+                    jobs.append((filepath, part_out, curr_start, seg_dur))
+                    curr_start += SPLIT_SECONDS
+                    part_idx += 1
+            else:
+                jobs.append((filepath, out_path, None, dur))
 
-        for idx, (filepath, out_path) in enumerate(tasks, 1):
+        total_jobs = len(jobs)
+        duration_re = re.compile(r"Duration:\s*(\d+:\d+:\d+\.\d+)")
+        time_re = re.compile(r"time=(\d+:\d+:\d+\.\d+)")
+
+        for idx, (filepath, out_path, start_sec, seg_dur) in enumerate(jobs, 1):
             out_name = os.path.basename(out_path)
-            self.root.after(
-                0,
-                self.update_progress,
-                0,
-                self.t("converting", idx=idx, total=total, name=out_name),
-                "#d97706",
-            )
+            self.root.after(0, self.update_progress, 0, self.t("converting", idx=idx, total=total_jobs, name=out_name), "#d97706")
 
-            cmd, out_dir, out_base, final_single_path = self.build_command(
-                ffmpeg_bin, filepath, out_path, do_split, do_rotate
-            )
-            total_duration = 0.0
+            cmd = self.build_command(ffmpeg_bin, filepath, out_path, do_rotate, start_sec, seg_dur if start_sec is not None else None)
+            target_dur = seg_dur if seg_dur and seg_dur > 0 else 0.0
 
             try:
                 proc = subprocess.Popen(
@@ -302,48 +316,33 @@ class A30ConverterApp:
                     universal_newlines=True,
                     encoding="utf-8",
                     errors="replace",
-                    startupinfo=startupinfo,
+                    startupinfo=startupinfo
                 )
 
                 for line in proc.stdout:
-                    if total_duration == 0.0:
-                        duration_match = duration_re.search(line)
-                        if duration_match:
-                            total_duration = parse_time_to_seconds(duration_match.group(1))
+                    if target_dur == 0.0:
+                        m_dur = duration_re.search(line)
+                        if m_dur:
+                            target_dur = parse_time_to_seconds(m_dur.group(1))
 
-                    time_match = time_re.search(line)
-                    if time_match and total_duration > 0:
-                        current = parse_time_to_seconds(time_match.group(1))
-                        pct = min(99, int((current / total_duration) * 100))
-                        self.root.after(
-                            0,
-                            self.update_progress,
-                            pct,
-                            self.t("converting", idx=idx, total=total, name=out_name),
-                            "#d97706",
-                        )
+                    m_time = time_re.search(line)
+                    if m_time and target_dur > 0:
+                        curr = parse_time_to_seconds(m_time.group(1))
+                        pct = min(99, int((curr / target_dur) * 100))
+                        self.root.after(0, self.update_progress, pct, self.t("converting", idx=idx, total=total_jobs, name=out_name), "#d97706")
 
                 proc.wait()
                 if proc.returncode != 0:
                     raise RuntimeError("FFmpeg exited with an error.")
 
-                if do_split and out_dir and out_base:
-                    part1 = os.path.join(out_dir, f"{out_base}_part1.avi")
-                    part2 = os.path.join(out_dir, f"{out_base}_part2.avi")
-
-                    if os.path.exists(part1) and not os.path.exists(part2):
-                        if os.path.exists(final_single_path):
-                            os.remove(final_single_path)
-                        os.rename(part1, final_single_path)
-
             except FileNotFoundError:
                 self.root.after(0, self.finish_error, self.t("err_ffmpeg"))
                 return
-            except Exception as error:
-                self.root.after(0, self.finish_error, self.t("err_generic", err=error))
+            except Exception as e:
+                self.root.after(0, self.finish_error, self.t("err_generic", err=e))
                 return
 
-        self.root.after(0, self.finish_success, total)
+        self.root.after(0, self.finish_success, total_jobs)
 
     def update_progress(self, pct, status_text, color):
         self.progress["value"] = pct
@@ -367,7 +366,6 @@ class A30ConverterApp:
         self.rotate_chk.config(state=tk.NORMAL)
         self.status.config(text=err_msg, fg="#dc2626")
         messagebox.showerror(self.t("err_title"), err_msg)
-
 
 if __name__ == "__main__":
     root = tk.Tk()

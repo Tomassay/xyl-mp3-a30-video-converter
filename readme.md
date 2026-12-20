@@ -15,6 +15,12 @@ Compact MP3/MP4 players like the **XYL-MP3-A30** fail to play standard `.mp4`, `
 This tool automates the conversion with a real-time progress bar, custom save location/filename dialog, and supports **English** (default) and **Hungarian** UI languages.
 
 
+## Features
+- **Automatic 37-minute splitting (`_part1`, `_part2`...):** Works around the player's ~37-minute playback limit on longer movies by splitting output cleanly at keyframes.
+- **Optional 90° rotation:** Rotates widescreen videos to fill the vertical screen.
+- **Bilingual UI:** English (default) and Hungarian.
+- **Hardware-accelerated on macOS:** Uses Apple `h264_videotoolbox` (and `libx264` on Windows).
+
 ## Installation
 
 ### Windows
