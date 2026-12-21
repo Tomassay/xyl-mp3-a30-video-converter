@@ -23,6 +23,7 @@ PYTHON_BIN="/opt/homebrew/bin/python3"
 INSTALL_DIR="$HOME/Applications/A30VideoConverter"
 mkdir -p "$INSTALL_DIR"
 cp "$(dirname "$0")/a30_video_converter.py" "$INSTALL_DIR/a30_video_converter.py"
+cp "$(dirname "$0")/assets/player_thumb.png" "$INSTALL_DIR/player_thumb.png"
 
 osacompile -o "/Applications/A30 Video Converter.app" -e "
 on open droppedItems

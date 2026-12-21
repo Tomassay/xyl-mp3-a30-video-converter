@@ -82,6 +82,7 @@ echo %MSG_STEP3%
 set "INSTALL_DIR=%LOCALAPPDATA%\A30VideoConverter"
 if not exist "%INSTALL_DIR%" mkdir "%INSTALL_DIR%"
 copy /Y "%~dp0a30_video_converter.py" "%INSTALL_DIR%\a30_video_converter.pyw" >nul
+if exist "%~dp0assets\player_thumb.png" copy /Y "%~dp0assets\player_thumb.png" "%INSTALL_DIR%\player_thumb.png" >nul
 
 echo.
 echo %MSG_STEP4%

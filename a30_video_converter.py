@@ -96,12 +96,28 @@ class A30ConverterApp:
         style.configure("TButton", font=("Arial", 11, "bold"), padding=6)
         style.configure("Blue.Horizontal.TProgressbar", troughcolor="#e5e7eb", background="#2563eb", thickness=18)
 
-        self.root.geometry("540x430")
+        self.root.geometry("540x465")
         self.root.resizable(False, False)
         self.root.configure(bg="#f5f5f7")
 
-        top_bar = ttk.Frame(root, padding=(20, 12, 20, 4))
+        top_bar = ttk.Frame(root, padding=(20, 10, 20, 4))
         top_bar.pack(fill=tk.X)
+
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        thumb_candidates = [
+            os.path.join(base_dir, "player_thumb.png"),
+            os.path.join(base_dir, "assets", "player_thumb.png")
+        ]
+        self.thumb_img = None
+        for p in thumb_candidates:
+            if os.path.exists(p):
+                try:
+                    self.thumb_img = tk.PhotoImage(file=p)
+                    thumb_lbl = ttk.Label(top_bar, image=self.thumb_img)
+                    thumb_lbl.pack(side=tk.LEFT)
+                except Exception:
+                    pass
+                break
 
         self.btn_hu = ttk.Button(top_bar, text="HU", width=4, command=lambda: self.set_language("hu"))
         self.btn_hu.pack(side=tk.RIGHT, padx=(4, 0))
