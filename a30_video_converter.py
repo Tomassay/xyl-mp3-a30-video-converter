@@ -7,10 +7,19 @@ import sys
 import threading
 import unicodedata
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox
 
 IS_MAC = platform.system() == "Darwin"
 SPLIT_SECONDS = 37 * 60
+
+BG_MAIN = "#1e1e24"
+BG_CARD = "#2b2b36"
+FG_TEXT = "#f3f4f6"
+FG_MUTED = "#b0b5c0"
+ACCENT_BLUE = "#3b82f6"
+ACCENT_GREEN = "#22c55e"
+ACCENT_ORANGE = "#f59e0b"
+ACCENT_RED = "#ef4444"
 
 TRANSLATIONS = {
     "en": {
@@ -77,12 +86,6 @@ def clean_filename(name):
     cleaned = re.sub(r'[^a-zA-Z0-9_-]', '_', ascii_str)
     return re.sub(r'_+', '_', cleaned).strip('_') or "video"
 
-def parse_time_to_seconds(t_str):
-    parts = t_str.split(":")
-    if len(parts) != 3:
-        return 0.0
-    return float(parts[0]) * 3600 + float(parts[1]) * 60 + float(parts[2])
-
 class A30ConverterApp:
     def __init__(self, root):
         self.root = root
@@ -90,73 +93,76 @@ class A30ConverterApp:
         self.os_name = "macOS" if IS_MAC else "Windows"
         self.is_busy = False
 
-        self.root.geometry("520x420")
+        self.root.geometry("540x440")
         self.root.resizable(False, False)
+        self.root.configure(bg=BG_MAIN)
 
-        top_bar = tk.Frame(root, padx=20, pady=8)
+        top_bar = tk.Frame(root, bg=BG_MAIN, padx=20, pady=10)
         top_bar.pack(fill=tk.X)
 
-        self.lang_var = tk.StringVar(value="English")
-        self.lang_menu = ttk.Combobox(
-            top_bar,
-            textvariable=self.lang_var,
-            values=["English", "Magyar"],
-            state="readonly",
-            width=10
+        self.btn_hu = tk.Button(
+            top_bar, text="HU", font=("Arial", 10, "bold"), width=4,
+            relief=tk.FLAT, cursor="hand2", command=lambda: self.set_language("hu")
         )
-        self.lang_menu.pack(side=tk.RIGHT)
-        self.lang_menu.bind("<<ComboboxSelected>>", self.on_language_change)
+        self.btn_hu.pack(side=tk.RIGHT, padx=(4, 0))
 
-        self.lang_lbl = tk.Label(top_bar, text=self.t("lang_label"), font=("Arial", 10), fg="#555")
-        self.lang_lbl.pack(side=tk.RIGHT, padx=(0, 6))
+        self.btn_en = tk.Button(
+            top_bar, text="EN", font=("Arial", 10, "bold"), width=4,
+            relief=tk.FLAT, cursor="hand2", command=lambda: self.set_language("en")
+        )
+        self.btn_en.pack(side=tk.RIGHT)
 
-        frame = tk.Frame(root, padx=24, pady=8)
+        self.lang_lbl = tk.Label(top_bar, text=self.t("lang_label"), font=("Arial", 10), bg=BG_MAIN, fg=FG_MUTED)
+        self.lang_lbl.pack(side=tk.RIGHT, padx=(0, 8))
+
+        frame = tk.Frame(root, bg=BG_MAIN, padx=28, pady=6)
         frame.pack(fill=tk.BOTH, expand=True)
 
-        self.title_lbl = tk.Label(frame, text=self.t("header"), font=("Arial", 15, "bold"))
-        self.title_lbl.pack(pady=(0, 6))
+        self.title_lbl = tk.Label(frame, text=self.t("header"), font=("Arial", 16, "bold"), bg=BG_MAIN, fg=FG_TEXT)
+        self.title_lbl.pack(pady=(0, 8))
 
-        self.desc_lbl = tk.Label(frame, text=self.t("desc"), justify=tk.CENTER, fg="#444")
-        self.desc_lbl.pack(pady=(0, 12))
+        self.desc_lbl = tk.Label(frame, text=self.t("desc"), justify=tk.CENTER, font=("Arial", 11), bg=BG_MAIN, fg=FG_MUTED)
+        self.desc_lbl.pack(pady=(0, 14))
 
-        opts_frame = tk.Frame(frame)
-        opts_frame.pack(pady=(0, 12))
+        opts_frame = tk.Frame(frame, bg=BG_CARD, padx=16, pady=10)
+        opts_frame.pack(fill=tk.X, pady=(0, 14))
 
         self.split_var = tk.BooleanVar(value=True)
         self.split_chk = tk.Checkbutton(
-            opts_frame,
-            text=self.t("opt_split"),
-            variable=self.split_var,
-            font=("Arial", 11)
+            opts_frame, text=self.t("opt_split"), variable=self.split_var,
+            font=("Arial", 11), bg=BG_CARD, fg=FG_TEXT, selectcolor=BG_MAIN,
+            activebackground=BG_CARD, activeforeground=FG_TEXT
         )
-        self.split_chk.pack(anchor=tk.W, pady=2)
+        self.split_chk.pack(anchor=tk.W, pady=3)
 
         self.rotate_var = tk.BooleanVar(value=False)
         self.rotate_chk = tk.Checkbutton(
-            opts_frame,
-            text=self.t("opt_rotate"),
-            variable=self.rotate_var,
-            font=("Arial", 11)
+            opts_frame, text=self.t("opt_rotate"), variable=self.rotate_var,
+            font=("Arial", 11), bg=BG_CARD, fg=FG_TEXT, selectcolor=BG_MAIN,
+            activebackground=BG_CARD, activeforeground=FG_TEXT
         )
-        self.rotate_chk.pack(anchor=tk.W, pady=2)
+        self.rotate_chk.pack(anchor=tk.W, pady=3)
 
         self.btn = tk.Button(
-            frame,
-            text=self.t("select_btn"),
-            font=("Arial", 12, "bold"),
-            padx=18,
-            pady=8,
-            command=self.select_files
+            frame, text=self.t("select_btn"), font=("Arial", 12, "bold"),
+            bg=ACCENT_BLUE, fg="#ffffff", activebackground="#2563eb", activeforeground="#ffffff",
+            relief=tk.FLAT, padx=22, pady=10, cursor="hand2", command=self.select_files
         )
         self.btn.pack(pady=4)
 
-        self.progress = ttk.Progressbar(frame, mode="determinate", maximum=100, length=430)
-        self.progress.pack(pady=(16, 6))
+        self.bar_width = 460
+        self.bar_height = 18
+        self.bar_canvas = tk.Canvas(
+            frame, width=self.bar_width, height=self.bar_height,
+            bg=BG_CARD, highlightthickness=1, highlightbackground="#3f3f4e"
+        )
+        self.bar_canvas.pack(pady=(18, 6))
+        self.bar_rect = self.bar_canvas.create_rectangle(0, 0, 0, self.bar_height, fill=ACCENT_BLUE, width=0)
 
-        self.percent_label = tk.Label(frame, text="0%", font=("Arial", 11, "bold"), fg="#333")
+        self.percent_label = tk.Label(frame, text="0%", font=("Arial", 12, "bold"), bg=BG_MAIN, fg=FG_TEXT)
         self.percent_label.pack()
 
-        self.status = tk.Label(frame, text=self.t("ready"), fg="#0066cc", font=("Arial", 11), wraplength=450)
+        self.status = tk.Label(frame, text=self.t("ready"), fg=ACCENT_BLUE, bg=BG_MAIN, font=("Arial", 11), wraplength=460)
         self.status.pack(pady=(6, 0))
 
         self.apply_language()
@@ -170,8 +176,8 @@ class A30ConverterApp:
         text = TRANSLATIONS[self.lang][key]
         return text.format(**kwargs) if kwargs else text
 
-    def on_language_change(self, event=None):
-        self.lang = "hu" if self.lang_var.get() == "Magyar" else "en"
+    def set_language(self, lang_code):
+        self.lang = lang_code
         self.apply_language()
 
     def apply_language(self):
@@ -182,8 +188,22 @@ class A30ConverterApp:
         self.split_chk.config(text=self.t("opt_split"))
         self.rotate_chk.config(text=self.t("opt_rotate"))
         self.btn.config(text=self.t("select_btn"))
-        if not self.is_busy and self.progress["value"] == 0:
-            self.status.config(text=self.t("ready"), fg="#0066cc")
+
+        if self.lang == "en":
+            self.btn_en.config(bg=ACCENT_BLUE, fg="#ffffff")
+            self.btn_hu.config(bg=BG_CARD, fg=FG_MUTED)
+        else:
+            self.btn_hu.config(bg=ACCENT_BLUE, fg="#ffffff")
+            self.btn_en.config(bg=BG_CARD, fg=FG_MUTED)
+
+        if not self.is_busy and self.percent_label.cget("text") == "0%":
+            self.status.config(text=self.t("ready"), fg=ACCENT_BLUE)
+
+    def set_bar_percent(self, pct, fill_color=ACCENT_BLUE):
+        fill_w = int((pct / 100.0) * self.bar_width)
+        self.bar_canvas.coords(self.bar_rect, 0, 0, fill_w, self.bar_height)
+        self.bar_canvas.itemconfig(self.bar_rect, fill=fill_color)
+        self.percent_label.config(text=f"{pct}%")
 
     def select_files(self):
         files = filedialog.askopenfilenames(
@@ -212,18 +232,17 @@ class A30ConverterApp:
                 tasks.append((filepath, out_path))
 
         if not tasks:
-            self.status.config(text=self.t("cancelled"), fg="#666")
+            self.status.config(text=self.t("cancelled"), fg=FG_MUTED)
             return
 
         do_split = self.split_var.get()
         do_rotate = self.rotate_var.get()
 
         self.is_busy = True
-        self.btn.config(state=tk.DISABLED)
+        self.btn.config(state=tk.DISABLED, bg="#4b5563")
         self.split_chk.config(state=tk.DISABLED)
         self.rotate_chk.config(state=tk.DISABLED)
-        self.progress["value"] = 0
-        self.percent_label.config(text="0%")
+        self.set_bar_percent(0, ACCENT_ORANGE)
         threading.Thread(target=self.convert_worker, args=(tasks, do_split, do_rotate), daemon=True).start()
 
     def get_duration(self, ffmpeg_bin, filepath, startupinfo):
@@ -269,6 +288,7 @@ class A30ConverterApp:
             *video_args,
             "-vf", vf, "-r", "30",
             "-c:a", "pcm_s16le", "-ar", "16000", "-ac", "1",
+            "-progress", "pipe:1", "-nostats",
             out_path
         ])
         return cmd
@@ -298,12 +318,10 @@ class A30ConverterApp:
                 jobs.append((filepath, out_path, None, dur))
 
         total_jobs = len(jobs)
-        duration_re = re.compile(r"Duration:\s*(\d+:\d+:\d+\.\d+)")
-        time_re = re.compile(r"time=(\d+:\d+:\d+\.\d+)")
 
         for idx, (filepath, out_path, start_sec, seg_dur) in enumerate(jobs, 1):
             out_name = os.path.basename(out_path)
-            self.root.after(0, self.update_progress, 0, self.t("converting", idx=idx, total=total_jobs, name=out_name), "#d97706")
+            self.root.after(0, self.update_progress, 0, self.t("converting", idx=idx, total=total_jobs, name=out_name), ACCENT_ORANGE)
 
             cmd = self.build_command(ffmpeg_bin, filepath, out_path, do_rotate, start_sec, seg_dur if start_sec is not None else None)
             target_dur = seg_dur if seg_dur and seg_dur > 0 else 0.0
@@ -312,7 +330,7 @@ class A30ConverterApp:
                 proc = subprocess.Popen(
                     cmd,
                     stdout=subprocess.PIPE,
-                    stderr=subprocess.STDOUT,
+                    stderr=subprocess.DEVNULL,
                     universal_newlines=True,
                     encoding="utf-8",
                     errors="replace",
@@ -320,16 +338,13 @@ class A30ConverterApp:
                 )
 
                 for line in proc.stdout:
-                    if target_dur == 0.0:
-                        m_dur = duration_re.search(line)
-                        if m_dur:
-                            target_dur = parse_time_to_seconds(m_dur.group(1))
-
-                    m_time = time_re.search(line)
-                    if m_time and target_dur > 0:
-                        curr = parse_time_to_seconds(m_time.group(1))
-                        pct = min(99, int((curr / target_dur) * 100))
-                        self.root.after(0, self.update_progress, pct, self.t("converting", idx=idx, total=total_jobs, name=out_name), "#d97706")
+                    line = line.strip()
+                    if line.startswith("out_time_us=") and target_dur > 0:
+                        val = line.split("=", 1)[1]
+                        if val.isdigit():
+                            curr_sec = int(val) / 1_000_000.0
+                            pct = min(99, max(0, int((curr_sec / target_dur) * 100)))
+                            self.root.after(0, self.update_progress, pct, self.t("converting", idx=idx, total=total_jobs, name=out_name), ACCENT_ORANGE)
 
                 proc.wait()
                 if proc.returncode != 0:
@@ -345,26 +360,24 @@ class A30ConverterApp:
         self.root.after(0, self.finish_success, total_jobs)
 
     def update_progress(self, pct, status_text, color):
-        self.progress["value"] = pct
-        self.percent_label.config(text=f"{pct}%")
+        self.set_bar_percent(pct, color)
         self.status.config(text=status_text, fg=color)
 
     def finish_success(self, total):
         self.is_busy = False
-        self.progress["value"] = 100
-        self.percent_label.config(text="100%")
-        self.btn.config(state=tk.NORMAL)
+        self.set_bar_percent(100, ACCENT_GREEN)
+        self.btn.config(state=tk.NORMAL, bg=ACCENT_BLUE)
         self.split_chk.config(state=tk.NORMAL)
         self.rotate_chk.config(state=tk.NORMAL)
-        self.status.config(text=self.t("done_status", total=total), fg="#16a34a")
+        self.status.config(text=self.t("done_status", total=total), fg=ACCENT_GREEN)
         messagebox.showinfo(self.t("done_title"), self.t("done_msg"))
 
     def finish_error(self, err_msg):
         self.is_busy = False
-        self.btn.config(state=tk.NORMAL)
+        self.btn.config(state=tk.NORMAL, bg=ACCENT_BLUE)
         self.split_chk.config(state=tk.NORMAL)
         self.rotate_chk.config(state=tk.NORMAL)
-        self.status.config(text=err_msg, fg="#dc2626")
+        self.status.config(text=err_msg, fg=ACCENT_RED)
         messagebox.showerror(self.t("err_title"), err_msg)
 
 if __name__ == "__main__":
