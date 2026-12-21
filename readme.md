@@ -37,3 +37,9 @@ This tool automates the conversion with a real-time progress bar, custom save lo
 ## Screenshot
 
 <img src="assets/macos_ui.png" alt="XYL-MP3-A30 Video Converter UI" width="460">
+
+## Support
+
+If this tool saved you hours of troubleshooting, you can buy me a coffee:
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Support%20me%20on-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://https://ko-fi.com)
