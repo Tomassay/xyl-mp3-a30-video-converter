@@ -33,3 +33,7 @@ This tool automates the conversion with a real-time progress bar, custom save lo
    chmod +x installer_mac.bash && ./installer_mac.bash
    ```
 2. Launch the app from your Applications.
+
+## Screenshot
+
+<img src="assets/macos_ui.png" alt="XYL-MP3-A30 Video Converter UI" width="460">
