@@ -25,11 +25,11 @@ This tool automates the conversion with a real-time progress bar, custom save lo
 
 ### Windows
 1. Download the repository ZIP and extract it.
-2. Double-click **`installer.bat`** to install Python, FFmpeg, and create the Desktop shortcut.
+2. Double-click **`installer.bat`** to install Python, FFmpeg, and create the Applications shortcut.
 
 ### macOS
 1. Open Terminal in the extracted folder and run:
    ```bash
    chmod +x installer_mac.bash && ./installer_mac.bash
    ```
-2. Launch the app from your Desktop.
+2. Launch the app from your Applications.

@@ -16,7 +16,7 @@ INSTALL_DIR="$HOME/Applications/A30VideoConverter"
 mkdir -p "$INSTALL_DIR"
 cp "$(dirname "$0")/a30_video_converter.py" "$INSTALL_DIR/a30_video_converter.py"
 
-osacompile -o "$HOME/Desktop/A30 Video Converter.app" -e "
+osacompile -o "/Applications/A30 Video Converter.app" -e "
 on open droppedItems
     set argList to \"\"
     repeat with itemRef in droppedItems
