@@ -20,6 +20,7 @@ TRANSLATIONS = {
         "select_btn": "Select Video(s)...",
         "opt_split": "Split into 37-min parts (_part1, _part2...)",
         "opt_rotate": "Rotate 90° for full-screen display",
+        "opts_box": "Options",
         "ready": "Ready.",
         "cancelled": "Save cancelled.",
         "dialog_select": "Select videos to convert",
@@ -43,6 +44,7 @@ TRANSLATIONS = {
         "select_btn": "Videó(k) kiválasztása...",
         "opt_split": "Darabolás 37 percenként (_part1, _part2...)",
         "opt_rotate": "Elforgatás 90°-kal (teljes képernyőhöz)",
+        "opts_box": "Beállítások",
         "ready": "Készen áll.",
         "cancelled": "Mentés megszakítva.",
         "dialog_select": "Válaszd ki a konvertálandó videót",
@@ -84,8 +86,19 @@ class A30ConverterApp:
         self.os_name = "macOS" if IS_MAC else "Windows"
         self.is_busy = False
 
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure("TFrame", background="#f5f5f7")
+        style.configure("TLabel", background="#f5f5f7", foreground="#111827")
+        style.configure("TLabelframe", background="#ffffff", foreground="#111827")
+        style.configure("TLabelframe.Label", background="#f5f5f7", foreground="#374151", font=("Arial", 10, "bold"))
+        style.configure("TCheckbutton", background="#ffffff", foreground="#111827", font=("Arial", 11))
+        style.configure("TButton", font=("Arial", 11, "bold"), padding=6)
+        style.configure("Blue.Horizontal.TProgressbar", troughcolor="#e5e7eb", background="#2563eb", thickness=18)
+
         self.root.geometry("540x430")
         self.root.resizable(False, False)
+        self.root.configure(bg="#f5f5f7")
 
         top_bar = ttk.Frame(root, padding=(20, 12, 20, 4))
         top_bar.pack(fill=tk.X)
@@ -105,10 +118,10 @@ class A30ConverterApp:
         self.title_lbl = ttk.Label(frame, text=self.t("header"), font=("Arial", 16, "bold"))
         self.title_lbl.pack(pady=(0, 8))
 
-        self.desc_lbl = ttk.Label(frame, text=self.t("desc"), justify=tk.CENTER, font=("Arial", 11))
+        self.desc_lbl = ttk.Label(frame, text=self.t("desc"), justify=tk.CENTER, font=("Arial", 11), foreground="#4b5563")
         self.desc_lbl.pack(pady=(0, 14))
 
-        opts_frame = ttk.LabelFrame(frame, text="Options", padding=(16, 10))
+        opts_frame = ttk.LabelFrame(frame, text=self.t("opts_box"), padding=(16, 10))
         opts_frame.pack(fill=tk.X, pady=(0, 16))
         self.opts_frame = opts_frame
 
@@ -121,15 +134,15 @@ class A30ConverterApp:
         self.rotate_chk.pack(anchor=tk.W, pady=3)
 
         self.btn = ttk.Button(frame, text=self.t("select_btn"), command=self.select_files)
-        self.btn.pack(pady=4, ipadx=16, ipady=6)
+        self.btn.pack(pady=4, ipadx=16, ipady=4)
 
-        self.progress = ttk.Progressbar(frame, mode="determinate", maximum=100, length=460)
+        self.progress = ttk.Progressbar(frame, style="Blue.Horizontal.TProgressbar", mode="determinate", maximum=100, length=460)
         self.progress.pack(pady=(18, 6))
 
         self.percent_label = ttk.Label(frame, text="0%", font=("Arial", 12, "bold"))
         self.percent_label.pack()
 
-        self.status = ttk.Label(frame, text=self.t("ready"), font=("Arial", 11), wraplength=460, justify=tk.CENTER)
+        self.status = ttk.Label(frame, text=self.t("ready"), font=("Arial", 11), foreground="#2563eb", wraplength=460, justify=tk.CENTER)
         self.status.pack(pady=(6, 0))
 
         self.apply_language()
@@ -152,7 +165,7 @@ class A30ConverterApp:
         self.lang_lbl.config(text=self.t("lang_label"))
         self.title_lbl.config(text=self.t("header"))
         self.desc_lbl.config(text=self.t("desc"))
-        self.opts_frame.config(text="Beállítások" if self.lang == "hu" else "Options")
+        self.opts_frame.config(text=self.t("opts_box"))
         self.split_chk.config(text=self.t("opt_split"))
         self.rotate_chk.config(text=self.t("opt_rotate"))
         self.btn.config(text=self.t("select_btn"))
@@ -165,7 +178,7 @@ class A30ConverterApp:
             self.btn_en.state(["!disabled"])
 
         if not self.is_busy and self.progress["value"] == 0:
-            self.status.config(text=self.t("ready"))
+            self.status.config(text=self.t("ready"), foreground="#2563eb")
 
     def select_files(self):
         files = filedialog.askopenfilenames(
@@ -194,7 +207,7 @@ class A30ConverterApp:
                 tasks.append((filepath, out_path))
 
         if not tasks:
-            self.status.config(text=self.t("cancelled"))
+            self.status.config(text=self.t("cancelled"), foreground="#6b7280")
             return
 
         do_split = self.split_var.get()
@@ -284,7 +297,7 @@ class A30ConverterApp:
 
         for idx, (filepath, out_path, start_sec, seg_dur) in enumerate(jobs, 1):
             out_name = os.path.basename(out_path)
-            self.root.after(0, self.update_progress, 0, self.t("converting", idx=idx, total=total_jobs, name=out_name))
+            self.root.after(0, self.update_progress, 0, self.t("converting", idx=idx, total=total_jobs, name=out_name), "#d97706")
 
             cmd = self.build_command(ffmpeg_bin, filepath, out_path, do_rotate, start_sec, seg_dur if start_sec is not None else None)
             target_dur = seg_dur if seg_dur and seg_dur > 0 else 0.0
@@ -311,7 +324,7 @@ class A30ConverterApp:
                         if val.isdigit():
                             curr_sec = int(val) / 1_000_000.0
                             pct = min(99, max(0, int((curr_sec / target_dur) * 100)))
-                            self.root.after(0, self.update_progress, pct, self.t("converting", idx=idx, total=total_jobs, name=out_name))
+                            self.root.after(0, self.update_progress, pct, self.t("converting", idx=idx, total=total_jobs, name=out_name), "#d97706")
 
                 if proc.returncode != 0:
                     raise RuntimeError("FFmpeg exited with an error.")
@@ -325,10 +338,10 @@ class A30ConverterApp:
 
         self.root.after(0, self.finish_success, total_jobs)
 
-    def update_progress(self, pct, status_text):
+    def update_progress(self, pct, status_text, color="#d97706"):
         self.progress["value"] = pct
         self.percent_label.config(text=f"{pct}%")
-        self.status.config(text=status_text)
+        self.status.config(text=status_text, foreground=color)
 
     def finish_success(self, total):
         self.is_busy = False
@@ -337,7 +350,7 @@ class A30ConverterApp:
         self.btn.state(["!disabled"])
         self.split_chk.state(["!disabled"])
         self.rotate_chk.state(["!disabled"])
-        self.status.config(text=self.t("done_status", total=total))
+        self.status.config(text=self.t("done_status", total=total), foreground="#16a34a")
         messagebox.showinfo(self.t("done_title"), self.t("done_msg"))
 
     def finish_error(self, err_msg):
@@ -345,7 +358,7 @@ class A30ConverterApp:
         self.btn.state(["!disabled"])
         self.split_chk.state(["!disabled"])
         self.rotate_chk.state(["!disabled"])
-        self.status.config(text=err_msg)
+        self.status.config(text=err_msg, foreground="#dc2626")
         messagebox.showerror(self.t("err_title"), err_msg)
 
 if __name__ == "__main__":
